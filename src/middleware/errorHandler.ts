@@ -10,6 +10,8 @@ const STATUS_BY_KIND: Readonly<Record<DomainErrorKind, HttpStatusCode>> = {
   validation: HttpStatus.BAD_REQUEST,
   not_found: HttpStatus.NOT_FOUND,
   conflict: HttpStatus.CONFLICT,
+  unauthorized: HttpStatus.UNAUTHORIZED,
+  forbidden: HttpStatus.FORBIDDEN,
 };
 
 // express.json() failures carry a `type` tag and a 4xx `status` (http-errors).
@@ -68,5 +70,9 @@ export function errorHandler(
   _next: NextFunction,
 ): void {
   const { status, body } = toErrorResponse(err);
+  if (status === HttpStatus.UNAUTHORIZED) {
+    // RFC 6750: tell the client which scheme to retry with.
+    res.setHeader('WWW-Authenticate', 'Bearer realm="campushub"');
+  }
   res.status(status).json(body);
 }

@@ -61,6 +61,8 @@ export type ErrorCode =
   | 'RESERVATION_NOT_FOUND'
   | 'INVALID_STATUS_TRANSITION'
   | 'ROUTE_NOT_FOUND'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'INTERNAL_ERROR';
 
 /**

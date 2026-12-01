@@ -12,4 +12,6 @@ export default async function globalSetup(): Promise<void> {
   globalThis.__MONGOD__ = mongod;
   process.env['MONGODB_URI'] = mongod.getUri();
   process.env['NODE_ENV'] = 'test';
+  // Test-only signing key (never a real secret); auth tests mint tokens with it.
+  process.env['JWT_SECRET'] = 'test-only-jwt-secret-0123456789-abcdefghij';
 }

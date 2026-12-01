@@ -1,11 +1,12 @@
 import type { Express } from 'express';
 import { Types } from 'mongoose';
 import request from 'supertest';
-import type { Response } from 'supertest';
+import type { Response, Test } from 'supertest';
 import { createApp } from '../../app';
 import { appConfig } from '../../config/env';
 import { ResourceModel } from '../../models/Resource.model';
 import { resourceRepository } from '../../repositories/resource.repository';
+import { issueAccessToken } from '../../services/auth.service';
 import { isReservationStatus, isResourceType } from '../../../shared/contract';
 import type { ErrorCode } from '../../../shared/contract';
 
@@ -14,6 +15,16 @@ import type { ErrorCode } from '../../../shared/contract';
 
 const app: Express = createApp();
 const API = '/api/v1';
+
+// These tests cover booking behaviour, so they call as an admin, who may act
+// for any user. Authentication and ownership rules are tested in
+// auth.routes.test.ts.
+const ADMIN = `Bearer ${issueAccessToken({ userId: 'staff-1', role: 'admin' })}`;
+const asAdmin = {
+  get: (path: string): Test => request(app).get(path).set('Authorization', ADMIN),
+  post: (path: string): Test => request(app).post(path).set('Authorization', ADMIN),
+  patch: (path: string): Test => request(app).patch(path).set('Authorization', ADMIN),
+};
 
 const ROOM_302 = '000000000000000000000101';
 const PRINTER = '000000000000000000000102';
@@ -77,9 +88,7 @@ function booking(overrides: Payload = {}): Payload {
 }
 
 function post(body: unknown): Promise<Response> {
-  return request(app)
-    .post(`${API}/reservations`)
-    .send(body as object);
+  return asAdmin.post(`${API}/reservations`).send(body as object);
 }
 
 function idsOf(res: Response): string[] {
@@ -273,7 +282,7 @@ describe('POST /reservations: payload fuzzing', () => {
     [
       'a startTime object',
       { startTime: { $gt: '' } },
-      'startTime must be an ISO 8601 date-time',
+      'disallowed key at body.startTime.$gt',
     ],
   ])(
     'rejects %s',
@@ -348,7 +357,7 @@ describe('POST /reservations: payload fuzzing', () => {
   ])(
     'rejects %s as MALFORMED_JSON',
     async (_case: string, raw: string): Promise<void> => {
-      const res: Response = await request(app)
+      const res: Response = await asAdmin
         .post(`${API}/reservations`)
         .set('Content-Type', 'application/json')
         .send(raw);
@@ -367,7 +376,7 @@ describe('POST /reservations: payload fuzzing', () => {
   );
 
   it('rejects a non-JSON content type', async (): Promise<void> => {
-    const res: Response = await request(app)
+    const res: Response = await asAdmin
       .post(`${API}/reservations`)
       .set('Content-Type', 'text/plain')
       .send('hello');
@@ -464,7 +473,7 @@ describe('GET /reservations/user/{userId}', () => {
       booking({ startTime: '2026-12-02T10:00:00Z', endTime: '2026-12-02T11:00:00Z' }),
     );
     const early: Response = await post(booking());
-    const res: Response = await request(app).get(`${API}/reservations/user/user-456`);
+    const res: Response = await asAdmin.get(`${API}/reservations/user/user-456`);
     expect(res.status).toBe(200);
     expect(idsOf(res)).toEqual([
       (early.body as { id: string }).id,
@@ -473,14 +482,14 @@ describe('GET /reservations/user/{userId}', () => {
   });
 
   it('returns an empty list for a user with no reservations', async (): Promise<void> => {
-    const res: Response = await request(app).get(`${API}/reservations/user/nobody`);
+    const res: Response = await asAdmin.get(`${API}/reservations/user/nobody`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
 
   it('rejects a userId containing whitespace', async (): Promise<void> => {
     expectError(
-      await request(app).get(`${API}/reservations/user/a%20b`),
+      await asAdmin.get(`${API}/reservations/user/a%20b`),
       400,
       'VALIDATION_ERROR',
     );
@@ -495,15 +504,11 @@ describe('PATCH /reservations/{id}/confirm and /cancel', () => {
   });
 
   it('confirms, then cancels, and the cancelled slot can be booked again', async (): Promise<void> => {
-    const confirmed: Response = await request(app).patch(
-      `${API}/reservations/${id}/confirm`,
-    );
+    const confirmed: Response = await asAdmin.patch(`${API}/reservations/${id}/confirm`);
     expect(confirmed.status).toBe(200);
     expect(confirmed.body).toMatchObject({ id, status: 'CONFIRMED' });
 
-    const cancelled: Response = await request(app).patch(
-      `${API}/reservations/${id}/cancel`,
-    );
+    const cancelled: Response = await asAdmin.patch(`${API}/reservations/${id}/cancel`);
     expect(cancelled.status).toBe(200);
     expect(cancelled.body).toMatchObject({ id, status: 'CANCELLED' });
 
@@ -511,9 +516,9 @@ describe('PATCH /reservations/{id}/confirm and /cancel', () => {
   });
 
   it('returns 409 INVALID_STATUS_TRANSITION when confirming a cancelled reservation', async (): Promise<void> => {
-    await request(app).patch(`${API}/reservations/${id}/cancel`);
+    await asAdmin.patch(`${API}/reservations/${id}/cancel`);
     expectError(
-      await request(app).patch(`${API}/reservations/${id}/confirm`),
+      await asAdmin.patch(`${API}/reservations/${id}/confirm`),
       409,
       'INVALID_STATUS_TRANSITION',
     );
@@ -523,17 +528,17 @@ describe('PATCH /reservations/{id}/confirm and /cancel', () => {
     '%s returns 404 for unknown and malformed IDs, 400 for whitespace',
     async (action: string): Promise<void> => {
       expectError(
-        await request(app).patch(`${API}/reservations/${MISSING}/${action}`),
+        await asAdmin.patch(`${API}/reservations/${MISSING}/${action}`),
         404,
         'RESERVATION_NOT_FOUND',
       );
       expectError(
-        await request(app).patch(`${API}/reservations/not-an-id/${action}`),
+        await asAdmin.patch(`${API}/reservations/not-an-id/${action}`),
         404,
         'RESERVATION_NOT_FOUND',
       );
       expectError(
-        await request(app).patch(`${API}/reservations/a%20b/${action}`),
+        await asAdmin.patch(`${API}/reservations/a%20b/${action}`),
         400,
         'VALIDATION_ERROR',
       );

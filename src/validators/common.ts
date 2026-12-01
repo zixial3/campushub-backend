@@ -7,7 +7,16 @@ const IDENTIFIER_MAX_LENGTH = 128;
 // RFC 3339 date-time with a mandatory offset. Date.parse alone is too lenient:
 // it accepts date-only strings, missing offsets (local time), and rolls
 // impossible dates such as Feb 30 over into March.
+// Longest legal value we accept is about 35 characters (9 fractional digits
+// plus an offset); the cap bounds the regex's work whatever the input.
+const MAX_DATE_TIME_LENGTH = 40;
+
+// security/detect-unsafe-regex flags the optional `(?:\.\d+)?` group, but it
+// cannot backtrack catastrophically: `\d+` is always followed by a required
+// non-digit (`Z`, `z`, `+` or `-`). Measured linear: 1,000,000 fractional
+// digits match in about 1.5 ms. src/routes/__tests__ guards this.
 const DATE_TIME_PATTERN =
+  // eslint-disable-next-line security/detect-unsafe-regex
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-](\d{2}):(\d{2}))$/;
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -103,7 +112,7 @@ export function parseDateTime(value: unknown, field: string): Date {
   const invalid = new ValidationError(
     `${field} must be an ISO 8601 date-time with a time zone offset, e.g. 2026-10-01T10:00:00Z.`,
   );
-  if (typeof value !== 'string') {
+  if (typeof value !== 'string' || value.length > MAX_DATE_TIME_LENGTH) {
     throw invalid;
   }
   const match: RegExpExecArray | null = DATE_TIME_PATTERN.exec(value);

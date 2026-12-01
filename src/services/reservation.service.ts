@@ -122,6 +122,9 @@ async function transitionReservation(
 ): Promise<Reservation> {
   const updated: IReservation | undefined = await reservationRepository.updateStatusIf(
     id,
+    // target is a ReservationTransitionTarget: TypeScript limits it to this
+    // object's own keys, so no caller-controlled key reaches the lookup.
+    // eslint-disable-next-line security/detect-object-injection
     ALLOWED_FROM[target],
     target,
   );
@@ -138,10 +141,19 @@ async function transitionReservation(
   if (current.status === target) {
     return toReservationDto(current);
   }
+  // Same closed key set as ALLOWED_FROM above.
+  // eslint-disable-next-line security/detect-object-injection
+  const verb: string = TRANSITION_VERB[target];
   throw new ConflictError(
     'INVALID_STATUS_TRANSITION',
-    `Reservation ${id} is ${current.status} and cannot be ${TRANSITION_VERB[target]}.`,
+    `Reservation ${id} is ${current.status} and cannot be ${verb}.`,
   );
+}
+
+/** The userId that owns a reservation, or undefined when the ID matches nothing. */
+export async function getReservationOwner(id: string): Promise<string | undefined> {
+  const reservation: IReservation | undefined = await reservationRepository.findById(id);
+  return reservation?.userId;
 }
 
 export async function confirmReservation(id: string): Promise<Reservation> {

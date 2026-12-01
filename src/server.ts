@@ -34,7 +34,21 @@ function registerShutdown(server: Server): void {
   });
 }
 
+// A rejection or exception that escaped every handler leaves the process in an
+// unknown state; log it and exit so the supervisor restarts a clean instance.
+function registerCrashHandlers(): void {
+  process.on('unhandledRejection', (reason: unknown): void => {
+    console.error('Unhandled promise rejection:', reason);
+    process.exit(1);
+  });
+  process.on('uncaughtException', (err: Error): void => {
+    console.error('Uncaught exception:', err);
+    process.exit(1);
+  });
+}
+
 async function main(): Promise<void> {
+  registerCrashHandlers();
   const app: Express = await initializeApp();
   registerShutdown(listen(app));
 }

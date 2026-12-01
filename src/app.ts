@@ -1,8 +1,9 @@
 import express, { type Express } from 'express';
-import { appConfig } from './config/env';
+import { appConfig, requireJwtSecret } from './config/env';
 import { connectDatabase } from './config/database';
 import { errorHandler } from './middleware/errorHandler';
 import { notFoundHandler } from './middleware/notFoundHandler';
+import { sanitizeRequest } from './middleware/sanitize';
 import { apiRouter } from './routes';
 
 export function createApp(): Express {
@@ -10,6 +11,8 @@ export function createApp(): Express {
 
   app.disable('x-powered-by');
   app.use(express.json());
+  // Before any route: operator, dotted and prototype keys never reach a handler.
+  app.use(sanitizeRequest);
 
   app.use(appConfig.apiPrefix, apiRouter);
 
@@ -22,6 +25,8 @@ export function createApp(): Express {
 
 // Connects before the app is built, so no request is served without a database.
 export async function initializeApp(): Promise<Express> {
+  // Fail at startup, not on the first authenticated request.
+  requireJwtSecret();
   await connectDatabase(appConfig.mongodbUri);
   return createApp();
 }

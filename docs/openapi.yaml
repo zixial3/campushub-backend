@@ -10,7 +10,8 @@ info:
 servers:
   - url: http://localhost:3000/api/v1
     description: Local Development Server
-# No authentication exists yet, so every operation is explicitly public.
+# Public by default (resources, health). Reservation operations override this
+# with `security: [bearerAuth]`; see components.securitySchemes.
 security: []
 tags:
   - name: Resources
@@ -62,6 +63,8 @@ paths:
     post:
       tags: [Reservations]
       operationId: createReservation
+      security:
+        - bearerAuth: []
       summary: Create a reservation
       description: |
         Reserves a resource for a time slot. New reservations start in the
@@ -119,12 +122,26 @@ paths:
                   value:
                     code: RESOURCE_UNAVAILABLE
                     message: Resource res-202 is not available for booking.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            A student may only book for themselves: `userId` must equal the token's subject unless the caller is an admin (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: FORBIDDEN
+                message: You can only act on your own reservations.
         '500':
           $ref: '#/components/responses/InternalError'
   /reservations/user/{userId}:
     get:
       tags: [Reservations]
       operationId: listActiveReservationsByUser
+      security:
+        - bearerAuth: []
       summary: List a user's active reservations
       description: >-
         Returns the user's `PENDING` and `CONFIRMED` reservations ordered by
@@ -143,12 +160,26 @@ paths:
                   $ref: '#/components/schemas/Reservation'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            A student may only list their own reservations; admins may list anyone's (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: FORBIDDEN
+                message: You can only act on your own reservations.
         '500':
           $ref: '#/components/responses/InternalError'
   /reservations/{id}/confirm:
     patch:
       tags: [Reservations]
       operationId: confirmReservation
+      security:
+        - bearerAuth: []
       summary: Confirm a pending reservation
       description: >-
         Moves a `PENDING` reservation to `CONFIRMED`. The slot is already held,
@@ -177,12 +208,26 @@ paths:
               example:
                 code: INVALID_STATUS_TRANSITION
                 message: Reservation 6713f0c2a1b2c3d4e5f60718 is CANCELLED and cannot be confirmed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            Only admins (staff) confirm reservations (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: FORBIDDEN
+                message: You can only act on your own reservations.
         '500':
           $ref: '#/components/responses/InternalError'
   /reservations/{id}/cancel:
     patch:
       tags: [Reservations]
       operationId: cancelReservation
+      security:
+        - bearerAuth: []
       summary: Cancel a reservation
       description: >-
         Moves a `PENDING` or `CONFIRMED` reservation to `CANCELLED`. The slot
@@ -201,9 +246,31 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/ReservationNotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            A student may only cancel their own reservations; admins may cancel any (`FORBIDDEN`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: FORBIDDEN
+                message: You can only act on your own reservations.
         '500':
           $ref: '#/components/responses/InternalError'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        HS256 JWT signed with the server's JWT_SECRET, with `iss` campushub,
+        `aud` campushub-api, an `exp`, a `sub` (the user ID, an Identifier),
+        and a `role` of `student` or `admin`. Issue one locally with
+        `npm run token -- <userId> [--role admin]`.
   parameters:
     ResourceTypeFilter:
       name: type
@@ -402,6 +469,22 @@ components:
               value:
                 code: MALFORMED_JSON
                 message: Request body is not valid JSON.
+    Unauthorized:
+      description: >-
+        The bearer token is missing, malformed, expired, or not signed by this
+        server (`UNAUTHORIZED`). The response carries `WWW-Authenticate: Bearer`.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer realm="campushub"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: UNAUTHORIZED
+            message: A valid bearer token is required.
     ReservationNotFound:
       description: No reservation has this ID (`RESERVATION_NOT_FOUND`).
       content:
