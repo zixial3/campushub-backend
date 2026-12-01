@@ -57,5 +57,15 @@ declared here: they come from `../shared/contract.ts`, the same file the
 backend imports. The Vite dev server is allowed to serve that directory
 (`server.fs.allow` in `vite.config.ts`).
 
-There is no authentication yet, so the student is selected by ID in the
-header (default `user-456`, the spec's example user).
+The API requires a bearer token for bookings. There is no login service
+yet, so issue a development token from the repository root and paste it into
+the **Access token** field in the header:
+
+```bash
+npm run token -- alice            # a student
+npm run token -- staff-1 --role admin
+```
+
+Resources can be browsed signed out; booking and "My bookings" need a token.
+The token is kept in `localStorage` (see `docs/security-audit.md` for the
+trade-off).

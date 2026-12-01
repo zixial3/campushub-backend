@@ -4,6 +4,7 @@
 import { expect } from '@playwright/test';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import type { Reservation, Resource } from '../../shared/contract';
+import { bearer } from './auth';
 import { toInstant } from './time';
 
 const API = '/api/v1';
@@ -37,7 +38,11 @@ export async function activeReservations(
   request: APIRequestContext,
   student: Student,
 ): Promise<Reservation[]> {
-  return json<Reservation[]>(await request.get(`${API}/reservations/user/${student}`));
+  return json<Reservation[]>(
+    await request.get(`${API}/reservations/user/${student}`, {
+      headers: { Authorization: bearer(student) },
+    }),
+  );
 }
 
 export interface Booking {
@@ -53,6 +58,7 @@ export async function reserve(
   booking: Booking,
 ): Promise<Reservation> {
   const response: APIResponse = await request.post(`${API}/reservations`, {
+    headers: { Authorization: bearer(booking.student) },
     data: {
       resourceId: await resourceId(request, booking.resource),
       userId: booking.student,
@@ -64,12 +70,20 @@ export async function reserve(
   return (await response.json()) as Reservation;
 }
 
-/** Cancels every active booking of the scenario students, so each test starts clean. */
+/**
+ * Cancels every active booking of the scenario students, so each test starts
+ * clean. Runs as an admin, the only role allowed to act on anyone's bookings.
+ */
 export async function clearBookings(request: APIRequestContext): Promise<void> {
+  const admin = { Authorization: bearer('e2e-admin', 'admin') };
   for (const student of STUDENTS) {
-    for (const reservation of await activeReservations(request, student)) {
+    const listed: APIResponse = await request.get(`${API}/reservations/user/${student}`, {
+      headers: admin,
+    });
+    for (const reservation of await json<Reservation[]>(listed)) {
       const response: APIResponse = await request.patch(
         `${API}/reservations/${reservation.id}/cancel`,
+        { headers: admin },
       );
       expect(response.ok()).toBe(true);
     }

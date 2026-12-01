@@ -17,6 +17,7 @@ const SCENARIOS = {
   backToBack: 'Student can book the slot that starts when another booking ends',
   cancel: 'Cancelling a booking frees the time slot for other students',
   outOfService: 'An out-of-service resource cannot be booked',
+  signedOut: 'A signed-out visitor can browse resources but must sign in to book',
   validation: 'The booking form rejects an end time before the start time',
 } as const;
 
@@ -34,7 +35,7 @@ test(SCENARIOS.reserve, async ({ page }): Promise<void> => {
   const app = new CampusHubPage(page);
   const date: string = tomorrow();
 
-  await test.step('Given student "alice" is on the CampusHub home page', async (): Promise<void> => {
+  await test.step('Given student "alice" is signed in on the CampusHub home page', async (): Promise<void> => {
     await app.open('alice');
   });
   await test.step('When they filter resources by type "Rooms"', async (): Promise<void> => {
@@ -80,7 +81,7 @@ for (const example of CONFLICT_EXAMPLES) {
         to: '3:00 PM',
       });
     });
-    await test.step('And student "carol" is on the CampusHub home page', async (): Promise<void> => {
+    await test.step('And student "carol" is signed in on the CampusHub home page', async (): Promise<void> => {
       await app.open('carol');
     });
     await test.step(`When they request "3D Printer A" tomorrow from "${example.start}" to "${example.end}"`, async (): Promise<void> => {
@@ -120,7 +121,7 @@ test(SCENARIOS.backToBack, async ({ page, request }): Promise<void> => {
       to: '3:00 PM',
     });
   });
-  await test.step('And student "carol" is on the CampusHub home page', async (): Promise<void> => {
+  await test.step('And student "carol" is signed in on the CampusHub home page', async (): Promise<void> => {
     await app.open('carol');
   });
   await test.step('When they request "3D Printer A" tomorrow from "3:00 PM" to "4:00 PM"', async (): Promise<void> => {
@@ -169,7 +170,7 @@ test(SCENARIOS.cancel, async ({ page, request }): Promise<void> => {
 test(SCENARIOS.outOfService, async ({ page }): Promise<void> => {
   const app = new CampusHubPage(page);
 
-  await test.step('Given student "alice" is on the CampusHub home page', async (): Promise<void> => {
+  await test.step('Given student "alice" is signed in on the CampusHub home page', async (): Promise<void> => {
     await app.open('alice');
   });
   await test.step('Then "Laser Cutter" should be marked "Out of service"', async (): Promise<void> => {
@@ -183,6 +184,27 @@ test(SCENARIOS.outOfService, async ({ page }): Promise<void> => {
   });
 });
 
+test(SCENARIOS.signedOut, async ({ page }): Promise<void> => {
+  const app = new CampusHubPage(page);
+
+  await test.step('Given a visitor who is not signed in opens the CampusHub home page', async (): Promise<void> => {
+    await app.openSignedOut();
+  });
+  await test.step('Then they should see the campus resources', async (): Promise<void> => {
+    await expect(app.resourceCard('Study Room 302')).toBeVisible();
+    await expect(app.resources().getByRole('listitem')).toHaveCount(5);
+  });
+  await test.step('And they should be asked to sign in with an access token to book', async (): Promise<void> => {
+    await expect(page.getByText('Sign in with an access token to book')).toBeVisible();
+    await expect(app.myBookings()).toHaveCount(0);
+    await app
+      .resourceCard('Study Room 302')
+      .getByRole('button', { name: 'Book' })
+      .click();
+    await expect(app.bookingForm('Study Room 302')).toHaveCount(0);
+  });
+});
+
 test(SCENARIOS.validation, async ({ page }): Promise<void> => {
   const app = new CampusHubPage(page);
   const date: string = tomorrow();
@@ -193,7 +215,7 @@ test(SCENARIOS.validation, async ({ page }): Promise<void> => {
     }
   });
 
-  await test.step('Given student "alice" is on the CampusHub home page', async (): Promise<void> => {
+  await test.step('Given student "alice" is signed in on the CampusHub home page', async (): Promise<void> => {
     await app.open('alice');
   });
   await test.step('When they select "Study Room 302"', async (): Promise<void> => {

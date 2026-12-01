@@ -38,57 +38,6 @@
   font-size: 0.875rem;
 }
 
-.switcher {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.switcherLabel {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.switcherInput {
-  width: 140px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-}
-
-.switcherInput[aria-invalid='true'] {
-  border-color: var(--danger-border);
-}
-
-.switcherButton {
-  padding: 6px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.switcherButton:disabled {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.switcherInput:focus-visible,
-.switcherButton:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);

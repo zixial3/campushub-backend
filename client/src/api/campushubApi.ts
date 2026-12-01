@@ -1,4 +1,5 @@
 import { isErrorResponse, isReservation, isResource } from './guards';
+import { currentToken } from './session';
 import type {
   CreateReservationRequest,
   ErrorCode,
@@ -60,11 +61,13 @@ function contractViolation(path: string): ApiError {
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   try {
+    const token: string | null = currentToken();
     return await fetch(`${BASE_URL}${path}`, {
       ...init,
       headers: {
         Accept: 'application/json',
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token !== null ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
   } catch (err: unknown) {

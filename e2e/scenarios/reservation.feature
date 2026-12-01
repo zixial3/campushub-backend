@@ -7,7 +7,7 @@ Feature: Campus resource reservation
   # Playwright config fixes to America/New_York. New bookings start as PENDING.
 
   Scenario: Student successfully reserves an available study room
-    Given student "alice" is on the CampusHub home page
+    Given student "alice" is signed in on the CampusHub home page
     When they filter resources by type "Rooms"
     And they select "Study Room 302"
     And they request a booking for tomorrow from "10:00 AM" to "11:00 AM"
@@ -16,7 +16,7 @@ Feature: Campus resource reservation
 
   Scenario Outline: Student receives a conflict alert on double-booking
     Given "3D Printer A" is already reserved tomorrow from "2:00 PM" to "3:00 PM" by student "bob"
-    And student "carol" is on the CampusHub home page
+    And student "carol" is signed in on the CampusHub home page
     When they request "3D Printer A" tomorrow from "<start>" to "<end>"
     Then they should see the conflict alert "Time slot unavailable"
     And the alert should say "This resource is already reserved for the selected time window."
@@ -29,7 +29,7 @@ Feature: Campus resource reservation
 
   Scenario: Student can book the slot that starts when another booking ends
     Given "3D Printer A" is already reserved tomorrow from "2:00 PM" to "3:00 PM" by student "bob"
-    And student "carol" is on the CampusHub home page
+    And student "carol" is signed in on the CampusHub home page
     When they request "3D Printer A" tomorrow from "3:00 PM" to "4:00 PM"
     Then they should see a "Booked" confirmation with status "PENDING"
 
@@ -40,12 +40,17 @@ Feature: Campus resource reservation
     And student "bob" can book "Group Study Room 115" tomorrow from "9:00 AM" to "10:00 AM"
 
   Scenario: An out-of-service resource cannot be booked
-    Given student "alice" is on the CampusHub home page
+    Given student "alice" is signed in on the CampusHub home page
     Then "Laser Cutter" should be marked "Out of service"
     And its booking button should be disabled
 
+  Scenario: A signed-out visitor can browse resources but must sign in to book
+    Given a visitor who is not signed in opens the CampusHub home page
+    Then they should see the campus resources
+    And they should be asked to sign in with an access token to book
+
   Scenario: The booking form rejects an end time before the start time
-    Given student "alice" is on the CampusHub home page
+    Given student "alice" is signed in on the CampusHub home page
     When they select "Study Room 302"
     And they request a booking for tomorrow from "11:00 AM" to "10:00 AM"
     Then they should see the field error "End time must be after the start time."

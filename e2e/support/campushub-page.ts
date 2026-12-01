@@ -5,17 +5,29 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { Student } from './api';
+import { tokenFor } from './auth';
 import { localInput } from './time';
 
 export class CampusHubPage {
   constructor(private readonly page: Page) {}
 
-  /** Opens the home page and switches the header's Student ID to `student`. */
-  async open(student: Student): Promise<void> {
+  /** Opens the home page signed out: no token left over from a previous step. */
+  async openSignedOut(): Promise<void> {
     await this.page.goto('/');
-    await this.page.getByLabel('Student ID').fill(student);
-    await this.page.getByRole('button', { name: 'Switch' }).click();
-    // The bookings panel reloads for the new student; wait until it settles.
+    await this.page.evaluate((): void => localStorage.clear());
+    await this.page.reload();
+    await expect(this.page.getByLabel('Access token')).toBeVisible();
+  }
+
+  /** Opens the home page and signs in as `student` with an access token. */
+  async open(student: Student): Promise<void> {
+    await this.openSignedOut();
+    await this.page.getByLabel('Access token').fill(tokenFor(student));
+    await this.page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(
+      this.page.getByRole('status').filter({ hasText: 'Signed in as' }),
+    ).toHaveText(new RegExp(`Signed in as ${student}`));
+    // The bookings panel loads for the new student; wait until it settles.
     await expect(this.myBookings()).not.toContainText('Loading');
     await expect(this.myBookings()).toContainText(
       new RegExp(`No active bookings for ${student}|Cancel`),

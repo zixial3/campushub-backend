@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_JWT_SECRET } from './e2e/support/auth';
 import { E2E_TIME_ZONE } from './e2e/support/time';
 
 // E2E runs boot their own isolated stack: an API on 3100 backed by an
@@ -42,6 +43,7 @@ export default defineConfig({
         PORT: String(API_PORT),
         MONGODB_URI: `mongodb://127.0.0.1:${MONGO_PORT}/campushub-e2e`,
         NODE_ENV: 'test',
+        JWT_SECRET: E2E_JWT_SECRET,
       },
       reuseExistingServer: false,
       timeout: 180_000,

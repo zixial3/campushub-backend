@@ -1,17 +1,18 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { FormEvent, JSX } from 'react';
+import type { JSX } from 'react';
 import type { Resource } from '../../shared/contract';
 import { BookingForm } from './components/BookingForm';
 import { ResourceList } from './components/ResourceList';
+import { SessionPanel } from './components/SessionPanel';
 import { UserReservations } from './components/UserReservations';
 import { useResources } from './hooks/useResources';
+import { useSession } from './hooks/useSession';
 import styles from './App.module.css';
 
-// There is no authentication yet, so the student is chosen by ID (the spec's example user).
-const DEFAULT_USER_ID: string = 'user-456';
-
 export function App(): JSX.Element {
-  const [userId, setUserId] = useState<string>(DEFAULT_USER_ID);
+  // Who is signed in comes from the access token; the API enforces it.
+  const { session, signIn, signOut } = useSession();
+  const userId: string | null = session?.userId ?? null;
   const [selected, setSelected] = useState<Resource | null>(null);
   const [bookingsVersion, setBookingsVersion] = useState<number>(0);
   const { data: allResources } = useResources();
@@ -41,7 +42,7 @@ export function App(): JSX.Element {
             <p className={styles.subtitle}>Reserve study rooms, equipment, and labs</p>
           </div>
         </div>
-        <StudentSwitcher userId={userId} onChange={setUserId} />
+        <SessionPanel session={session} onSignIn={signIn} onSignOut={signOut} />
       </header>
 
       <main className={styles.layout}>
@@ -52,70 +53,35 @@ export function App(): JSX.Element {
           />
         </div>
         <aside className={styles.sidebar}>
-          {selected !== null ? (
-            <BookingForm
-              key={`${selected.id}:${userId}`}
-              resource={selected}
-              userId={userId}
-              onBooked={handleBooked}
-              onClose={(): void => setSelected(null)}
-            />
-          ) : (
+          {userId === null ? (
             <p className={styles.hint}>
-              Choose an available resource to book a time slot.
+              Sign in with an access token to book a resource and see your bookings.
             </p>
+          ) : (
+            <>
+              {selected !== null ? (
+                <BookingForm
+                  key={`${selected.id}:${userId}`}
+                  resource={selected}
+                  userId={userId}
+                  onBooked={handleBooked}
+                  onClose={(): void => setSelected(null)}
+                />
+              ) : (
+                <p className={styles.hint}>
+                  Choose an available resource to book a time slot.
+                </p>
+              )}
+              <UserReservations
+                key={userId}
+                userId={userId}
+                resourceNames={resourceNames}
+                refreshToken={bookingsVersion}
+              />
+            </>
           )}
-          <UserReservations
-            key={userId}
-            userId={userId}
-            resourceNames={resourceNames}
-            refreshToken={bookingsVersion}
-          />
         </aside>
       </main>
     </div>
-  );
-}
-
-interface StudentSwitcherProps {
-  userId: string;
-  onChange: (userId: string) => void;
-}
-
-function StudentSwitcher({ userId, onChange }: StudentSwitcherProps): JSX.Element {
-  const [draft, setDraft] = useState<string>(userId);
-  const trimmed: string = draft.trim();
-  // Mirrors the contract's Identifier: non-empty, no whitespace, at most 128 chars.
-  const isValid: boolean = /^\S{1,128}$/.test(trimmed);
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (isValid) {
-      onChange(trimmed);
-    }
-  };
-
-  return (
-    <form className={styles.switcher} onSubmit={handleSubmit}>
-      <label htmlFor="student-id" className={styles.switcherLabel}>
-        Student ID
-      </label>
-      <input
-        id="student-id"
-        className={styles.switcherInput}
-        value={draft}
-        onChange={(event): void => setDraft(event.target.value)}
-        aria-invalid={!isValid}
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <button
-        type="submit"
-        className={styles.switcherButton}
-        disabled={!isValid || trimmed === userId}
-      >
-        Switch
-      </button>
-    </form>
   );
 }
