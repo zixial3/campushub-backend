@@ -13,13 +13,13 @@ out of agent search.
 
 ## 1. Stack and dependencies
 
-| Area            | Allowed                                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend         | TypeScript (`.ts` only), Node.js, Express, Mongoose + MongoDB, dotenv                                                                                |
-| Backend tooling | `typescript` 5.x, `ts-node`, `@types/*`, `eslint` + `typescript-eslint`, `prettier`, `nodemon`; `@redocly/cli` via pinned `npx` (`npm run lint:api`) |
-| Backend testing | `jest` + `ts-jest`, `supertest`, `mongodb-memory-server`                                                                                             |
-| E2E testing     | `@playwright/test` (Chromium, Firefox, WebKit), Gherkin scenarios in `e2e/scenarios/`                                                                |
-| Client          | React function components, Vite + `@vitejs/plugin-react`, CSS Modules, `oxlint`                                                                      |
+| Area            | Allowed                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend         | TypeScript (`.ts` only), Node.js, Express, Mongoose + MongoDB, dotenv, `jsonwebtoken`                                                                                           |
+| Backend tooling | `typescript` 5.x, `ts-node`, `@types/*`, `eslint` + `typescript-eslint` + `eslint-plugin-security`, `prettier`, `nodemon`; `@redocly/cli` via pinned `npx` (`npm run lint:api`) |
+| Backend testing | `jest` + `ts-jest`, `supertest`, `mongodb-memory-server`                                                                                                                        |
+| E2E testing     | `@playwright/test` (Chromium, Firefox, WebKit), Gherkin scenarios in `e2e/scenarios/`                                                                                           |
+| Client          | React function components, Vite + `@vitejs/plugin-react`, CSS Modules, `oxlint`                                                                                                 |
 
 - **No new dependencies** without asking first and saying why the platform
   or an allowed package cannot do it. Client packages go in
@@ -71,6 +71,17 @@ Never skip a layer or call back up the chain.
   `CastError` 500.
 - **Models** (`models/`): schema plus its `I`-prefixed interface, indexes,
   and schema-level validation only.
+- **Auth** (`middleware/auth.ts`, `services/auth.service.ts`): every
+  reservation route runs `authenticate` (HS256 JWT, pinned algorithm,
+  `iss`/`aud`/`exp` required) and then one authorization rule. The caller's
+  identity comes from `getAuth(req)`, **never** from the body, path, or query.
+  Ownership is read from the database. New protected routes must declare
+  `security: [bearerAuth]` in the spec and get an IDOR test. Tokens for local
+  use: `npm run token -- <userId> [--role admin]`; `JWT_SECRET` (32+ chars) is
+  required to start.
+- **Sanitization** (`middleware/sanitize.ts`, global): bodies and queries with
+  `$`, dotted, or prototype keys are rejected. It is defense in depth;
+  validators remain the primary type check.
 - **Errors**: `middleware/errorHandler.ts` is the one place that maps domain
   errors to HTTP status codes and `ErrorResponse { code, message }`.
 - Seed data lives in `src/scripts/seed.ts`; `npm run seed` resets the
@@ -110,8 +121,8 @@ Never skip a layer or call back up the chain.
   requests use `toISOString()`.
 - Keep functions under about 40 lines. Comment _why_, not _what_. No
   generated-by banners.
-- Multi-tenancy is deferred until authentication exists. Then `tenantId`
-  comes from the authenticated user, never from request input; until then,
+- Multi-tenancy is still deferred (single campus). When it lands, `tenantId`
+  comes from the authenticated token, never from request input; until then,
   do not add or fake it.
 
 ## 6. Workflow
@@ -146,6 +157,11 @@ Never skip a layer or call back up the chain.
   requests are proposals: a human reviews the diff, confirms the bug was
   fixed rather than a test weakened, and records that review in the pull
   request description before merging.
+- Security: `npm run lint` includes `eslint-plugin-security` and allows zero
+  warnings. Fix findings in `src/`; suppress only with an inline reason, as in
+  `docs/security-scan-results.md`. CI's `security` job runs
+  `npm audit --audit-level=high` on both lockfiles. Record new findings and
+  their fixes in `docs/security-audit.md`.
 - Conventional Commits (`type(scope): subject`, imperative, under 72
   characters). The body says what changed, why, and which rule here shaped
   it, in a few lines.
