@@ -12,7 +12,8 @@ services:
     name: campushub-api-zixial3
     runtime: docker
     plan: free
-    # Same AWS region as the Atlas cluster (us-east-1) keeps queries fast.
+    # The Atlas cluster is in AWS us-west-2 (Oregon). Render cannot move a
+    # service between regions, so changing this means recreating the service.
     region: virginia
     dockerfilePath: ./Dockerfile
     dockerContext: .

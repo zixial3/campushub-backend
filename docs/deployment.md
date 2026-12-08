@@ -6,13 +6,13 @@ MongoDB. Locally they run in Docker Compose; in production they run on Render
 
 ## Live production
 
-| What                  | URL                    |
-| --------------------- | ---------------------- |
-| Live application      | _pending first deploy_ |
-| Live API health check | _pending first deploy_ |
+| What                  | URL                                                      |
+| --------------------- | -------------------------------------------------------- |
+| Live application      | https://campushub-zixial3.onrender.com                   |
+| Live API health check | https://campushub-api-zixial3.onrender.com/api/v1/health |
 
-Live end-to-end confirmation: _pending first deploy_ (see
-[Verify the live deployment](#verify-the-live-deployment)).
+Both run on Render's free tier. After about 15 idle minutes the API sleeps,
+and the first request can take up to a minute to wake it.
 
 ```
 Browser ──HTTPS──> Render static site (React bundle)
@@ -20,6 +20,33 @@ Browser ──HTTPS──> Render static site (React bundle)
    └──HTTPS + Bearer token──> Render web service (Docker: Express API) ──TLS──> MongoDB Atlas
         CORS: only the static site's origin is allowed
 ```
+
+### Live end-to-end confirmation (2026-12-07)
+
+`npm run test:live` passed 2/2 against the public URLs in Chromium:
+
+1. The API granted CORS to the live frontend and refused another origin.
+2. A student signed in on the public site with a production token, booked
+   Study Room 302 for 10:00 to 11:00, saw the PENDING confirmation and the
+   booking in "My bookings", then cancelled it.
+
+```
+$ npm run test:live
+  ok 1 [chromium] › e2e/live/production.spec.ts › the live API grants CORS to the live frontend only (581ms)
+  ok 2 [chromium] › e2e/live/production.spec.ts › a student creates a reservation through the live web interface (5.5s)
+  2 passed (6.7s)
+```
+
+Checked by hand with curl the same day:
+
+- `GET /api/v1/health` returned
+  `{"status":"ok","service":"campushub-backend",...}`.
+- `GET /api/v1/resources` returned the 5 resources that `SEED_IF_EMPTY`
+  inserted into the empty Atlas database on first start.
+- A preflight from `https://campushub-zixial3.onrender.com` got `204` with
+  `Access-Control-Allow-Origin` set to that origin.
+- A preflight from `https://evil.example.com` got no
+  `Access-Control-Allow-*` headers, so the browser blocks it.
 
 ## Local: Docker Compose
 
@@ -96,8 +123,16 @@ Docker Compose needs no CORS, because its Nginx proxies `/api`.
 
 ### Atlas
 
-The cluster is an M0 (free) cluster on AWS `us-east-1`, the same region as the
-Render service. Its database user has read/write access to `campushub` only.
+The database lives on an existing M0 (free) cluster on AWS `us-west-2`
+(Oregon), next to other course databases. CampusHub uses only the `campushub`
+database, and its own database user has read/write access to that database
+and nothing else.
+
+The API runs in Render's `virginia` region, so each query crosses the country
+(roughly 70 ms per round trip). That is acceptable at this scale. Moving the
+API to Render's `oregon` region would remove the delay, but Render cannot
+change a service's region, so it would mean recreating the service.
+
 Network access allows `0.0.0.0/0`, because Render's free tier has no static
 outbound IPs; the database user's credentials and TLS still apply.
 
