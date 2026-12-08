@@ -21,6 +21,8 @@ export interface AppConfig {
    * same-origin only, which is all the dev proxy and Docker Compose need.
    */
   readonly clientOrigins: readonly string[];
+  /** Insert the seed resources at startup when the collection is empty. */
+  readonly seedIfEmpty: boolean;
 }
 
 // Each reader takes the variable's value, read at the call site with a literal
@@ -87,6 +89,10 @@ function readOrigins(name: string, raw: string | undefined): readonly string[] {
   });
 }
 
+function readFlag(raw: string | undefined): boolean {
+  return raw !== undefined && ['1', 'true', 'yes'].includes(raw.trim().toLowerCase());
+}
+
 export const appConfig: AppConfig = {
   nodeEnv: readString(process.env['NODE_ENV'], 'development'),
   port: readPort('PORT', process.env['PORT'], 3000),
@@ -99,6 +105,7 @@ export const appConfig: AppConfig = {
   jwtIssuer: readString(process.env['JWT_ISSUER'], 'campushub'),
   jwtAudience: readString(process.env['JWT_AUDIENCE'], 'campushub-api'),
   clientOrigins: readOrigins('CLIENT_ORIGIN', process.env['CLIENT_ORIGIN']),
+  seedIfEmpty: readFlag(process.env['SEED_IF_EMPTY']),
 };
 
 /** The signing secret, or a startup-time error naming the missing variable. */

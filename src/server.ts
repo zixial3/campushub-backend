@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import { initializeApp } from './app';
 import { appConfig } from './config/env';
 import { disconnectDatabase } from './config/database';
+import { seedResourcesIfEmpty } from './scripts/seed';
 
 function listen(app: Express): Server {
   return app.listen(appConfig.port, (): void => {
@@ -50,6 +51,10 @@ function registerCrashHandlers(): void {
 async function main(): Promise<void> {
   registerCrashHandlers();
   const app: Express = await initializeApp();
+  if (appConfig.seedIfEmpty) {
+    const inserted: number = await seedResourcesIfEmpty();
+    console.log(`SEED_IF_EMPTY: inserted ${inserted} seed resources.`);
+  }
   registerShutdown(listen(app));
 }
 

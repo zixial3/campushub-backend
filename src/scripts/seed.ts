@@ -63,6 +63,27 @@ export async function resetDatabase(): Promise<void> {
   ]);
 }
 
+/**
+ * Inserts the seed resources only if there are none, for a fresh deployment
+ * (SEED_IF_EMPTY). Never deletes or overwrites. The fixed _ids make a race
+ * between two starting instances harmless: the loser's duplicates are skipped.
+ */
+export async function seedResourcesIfEmpty(): Promise<number> {
+  if ((await ResourceModel.estimatedDocumentCount().exec()) > 0) {
+    return 0;
+  }
+  try {
+    const inserted = await ResourceModel.insertMany(SEED_RESOURCES, { ordered: false });
+    return inserted.length;
+  } catch (err: unknown) {
+    // Duplicate-key errors mean another instance seeded first.
+    if (err instanceof Error && 'code' in err && err.code === 11000) {
+      return 0;
+    }
+    throw err;
+  }
+}
+
 async function seed(): Promise<void> {
   await connectDatabase(appConfig.mongodbUri);
   try {
