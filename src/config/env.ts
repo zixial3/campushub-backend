@@ -16,6 +16,11 @@ export interface AppConfig {
   readonly jwtSecret: string | undefined;
   readonly jwtIssuer: string;
   readonly jwtAudience: string;
+  /**
+   * Browser origins allowed to call the API cross-origin (CORS). Empty means
+   * same-origin only, which is all the dev proxy and Docker Compose need.
+   */
+  readonly clientOrigins: readonly string[];
 }
 
 // Each reader takes the variable's value, read at the call site with a literal
@@ -58,6 +63,30 @@ function readOptionalSecret(name: string, raw: string | undefined): string | und
   return secret;
 }
 
+/** CLIENT_ORIGIN: comma-separated origins such as https://app.example.com. */
+function readOrigins(name: string, raw: string | undefined): readonly string[] {
+  if (raw === undefined || raw.trim() === '') {
+    return [];
+  }
+  return raw.split(',').map((entry: string): string => {
+    const value: string = entry.trim();
+    let origin: string;
+    try {
+      origin = new URL(value).origin;
+    } catch {
+      throw new Error(`Environment variable ${name} has an invalid origin: "${value}".`);
+    }
+    // An origin is scheme://host[:port] only; a path or trailing slash would
+    // never equal the browser's Origin header, so it is a configuration error.
+    if (origin !== value) {
+      throw new Error(
+        `Environment variable ${name} must list bare origins like ${origin}, got "${value}".`,
+      );
+    }
+    return origin;
+  });
+}
+
 export const appConfig: AppConfig = {
   nodeEnv: readString(process.env['NODE_ENV'], 'development'),
   port: readPort('PORT', process.env['PORT'], 3000),
@@ -69,6 +98,7 @@ export const appConfig: AppConfig = {
   jwtSecret: readOptionalSecret('JWT_SECRET', process.env['JWT_SECRET']),
   jwtIssuer: readString(process.env['JWT_ISSUER'], 'campushub'),
   jwtAudience: readString(process.env['JWT_AUDIENCE'], 'campushub-api'),
+  clientOrigins: readOrigins('CLIENT_ORIGIN', process.env['CLIENT_ORIGIN']),
 };
 
 /** The signing secret, or a startup-time error naming the missing variable. */

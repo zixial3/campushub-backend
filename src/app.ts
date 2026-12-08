@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import { appConfig, requireJwtSecret } from './config/env';
 import { connectDatabase } from './config/database';
+import { createCors } from './middleware/cors';
 import { errorHandler } from './middleware/errorHandler';
 import { notFoundHandler } from './middleware/notFoundHandler';
 import { sanitizeRequest } from './middleware/sanitize';
@@ -10,6 +11,8 @@ export function createApp(): Express {
   const app: Express = express();
 
   app.disable('x-powered-by');
+  // First: CORS preflights must be answered before body parsing and auth.
+  app.use(createCors(appConfig.clientOrigins));
   app.use(express.json());
   // Before any route: operator, dotted and prototype keys never reach a handler.
   app.use(sanitizeRequest);
