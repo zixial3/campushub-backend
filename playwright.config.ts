@@ -14,6 +14,8 @@ const MONGO_PORT = 27027;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  // e2e/live drives the deployed site; it runs only via playwright.live.config.ts.
+  testIgnore: 'live/**',
   // Every test shares one API and database, so tests run one at a time; each
   // starts by clearing the previous test's bookings through the public API.
   fullyParallel: false,

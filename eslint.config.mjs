@@ -19,6 +19,7 @@ export default tseslint.config(
       'e2e/**/*.ts',
       '.github/scripts/**/*.ts',
       'playwright.config.ts',
+      'playwright.live.config.ts',
     ],
     rules: {
       'security/detect-object-injection': 'off',
@@ -33,6 +34,7 @@ export default tseslint.config(
       '.github/scripts/**/*.ts',
       'e2e/**/*.ts',
       'playwright.config.ts',
+      'playwright.live.config.ts',
     ],
     languageOptions: {
       parserOptions: {
