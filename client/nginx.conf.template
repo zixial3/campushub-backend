@@ -1,0 +1,35 @@
+# Rendered at container start: ${API_UPSTREAM} comes from the environment.
+# Nginx's own variables ($uri, $host, ...) are not environment variables, so
+# the image's envsubst step leaves them alone.
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Same-origin API in Docker Compose: the browser never makes a
+    # cross-origin call, so no CORS is involved.
+    location /api/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Vite fingerprints asset filenames, so they can be cached for good.
+    location /assets/ {
+        expires 1y;
+        access_log off;
+    }
+
+    # Single-page app: unknown paths fall back to index.html.
+    location / {
+        try_files $uri /index.html;
+    }
+}

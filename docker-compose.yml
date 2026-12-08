@@ -1,0 +1,60 @@
+# Local production-like stack: React (Nginx) + Express API + MongoDB.
+#   docker compose up --build
+#   open http://localhost:3000   (API health: http://localhost:5000/api/v1/health)
+#
+# Secrets come from the git-ignored .env next to this file (see .env-example);
+# Compose substitutes ${JWT_SECRET} from it. The browser talks only to the
+# frontend container, whose Nginx proxies /api to the backend over the Compose
+# network, so no cross-origin request is involved.
+
+services:
+  mongo:
+    image: mongo:latest
+    restart: unless-stopped
+    # Bound to localhost only, for tools like Compass; containers reach it as mongo:27017.
+    ports:
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '5000'
+      MONGODB_URI: mongodb://mongo:27017/campushub
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env-example)}
+      CLIENT_ORIGIN: http://localhost:3000
+      # Fresh volumes start with the seed resources; never overwrites data.
+      SEED_IF_EMPTY: 'true'
+    ports:
+      - '5000:5000'
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://backend:5000
+    ports:
+      - '3000:8080'
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

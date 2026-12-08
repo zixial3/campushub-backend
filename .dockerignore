@@ -1,0 +1,21 @@
+# Build context is the repository root for both images (the client imports
+# ../shared). Keep it small, and never send secrets or local state to Docker.
+.git
+.github
+**/node_modules
+**/dist
+coverage
+playwright-report
+test-results
+blob-report
+e2e
+docs
+*.log
+
+# Secrets and local environment files
+.env
+.env.*
+!.env-example
+client/.env
+client/.env.*
+!client/.env.example
