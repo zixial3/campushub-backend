@@ -162,6 +162,13 @@ Never skip a layer or call back up the chain.
   `docs/security-scan-results.md`. CI's `security` job runs
   `npm audit --audit-level=high` on both lockfiles. Record new findings and
   their fixes in `docs/security-audit.md`.
+- Deployment (`docs/deployment.md`): `Dockerfile` (API) and
+  `client/Dockerfile` (Nginx) are multi-stage, non-root images built from the
+  repo root; `docker-compose.yml` runs the local stack; `render.yaml` defines
+  production on Render with MongoDB Atlas. Secrets (`MONGODB_URI`,
+  `JWT_SECRET`) stay in `.env` files or the Render dashboard, never in git or
+  the images. Cross-origin access is granted only to origins in
+  `CLIENT_ORIGIN`. `npm run test:live` verifies the deployed site.
 - Conventional Commits (`type(scope): subject`, imperative, under 72
   characters). The body says what changed, why, and which rule here shaped
   it, in a few lines.
