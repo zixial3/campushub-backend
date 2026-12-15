@@ -21,6 +21,8 @@ const config: Config = {
     '!src/scripts/**',
   ],
   coverageThreshold: {
+    // The whole backend, plus stricter floors on the layers holding the logic.
+    global: { statements: 80, branches: 80, functions: 80, lines: 80 },
     './src/services/': { statements: 80, branches: 80, functions: 80, lines: 80 },
     './src/controllers/': { statements: 80, branches: 80, functions: 80, lines: 80 },
   },

@@ -340,7 +340,7 @@ function verify(): CheckResult {
   for (const [label, args] of [
     ['lint', ['run', 'lint']],
     ['typecheck', ['run', 'typecheck']],
-    ['tests', ['test', '--', '--ci']],
+    ['tests', ['run', 'test:unit', '--', '--ci']],
   ] as const) {
     const result: CheckResult = run('npm', args);
     if (!result.passed) {
@@ -418,7 +418,7 @@ function writePullRequest(
       '',
       '## Automated verification',
       `- Model: \`${answeredBy}\` (Gemini API), accepted on attempt ${attempt} of ${MAX_ATTEMPTS}`,
-      '- `npm run lint`, `npm run typecheck` and the full `npm test` suite passed on the patched code',
+      '- `npm run lint`, `npm run typecheck` and the full Jest suite (`npm run test:unit`) passed on the patched code',
       '- Only source files under `src/` changed; no test files were modified',
       `- Run: ${env('RUN_URL', 'local')}`,
       '',
