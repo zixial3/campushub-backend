@@ -107,7 +107,9 @@ Never skip a layer or call back up the chain.
 - Each exported component has an exported `Props` interface and an
   explicit return type. One CSS Module per component; tokens live in
   `index.css`.
-- `/api` is proxied by the Vite dev server, so the backend needs no CORS.
+- `/api` is proxied by the Vite dev server (and by Nginx in Docker Compose),
+  so those setups are same-origin. In production the client calls the API's
+  full URL (`VITE_API_BASE_URL`), and the API allows it through CORS.
 
 ## 5. Code standards (both sides)
 
@@ -129,14 +131,16 @@ Never skip a layer or call back up the chain.
 
 - Before coding, say which layers you will touch. After coding, run the
   checks and report real results:
-  - backend: `npm run typecheck`, `npm run lint`, `npm test`, and
-    `npm run lint:api` after a spec change
+  - backend: `npm run typecheck`, `npm run lint`, `npm run test:unit` while
+    iterating, and `npm test` (Jest with coverage, then Playwright) before
+    committing; `npm run lint:api` after a spec change
   - client: `npm run build` (type-checks) and `npm run lint` in `client/`
 - Tests live in `src/**/__tests__/*.test.ts` and run against the in-memory
   MongoDB from `src/test/` (one database per Jest worker, wiped after every
   test). Exercise the real repositories and lock; mock only to inject a
-  failure. `npm run test:coverage` enforces 80% statements and branches on
-  `src/services/` and `src/controllers/`.
+  failure. `npm run test:coverage` enforces 80% statements, branches, functions, and
+  lines on the whole backend and again on `src/services/` and
+  `src/controllers/`.
 - Write tests adversarially: boundaries (1 ms either side), concurrency, and
   bad input that bypasses the HTTP validator. Assert the error `code` **and**
   its message, so a test cannot pass because a different rule rejected the
@@ -148,8 +152,9 @@ Never skip a layer or call back up the chain.
   isolated stack: the API on 3100 against an in-memory MongoDB, and Vite on 5173. Locate elements by role, label, or text only; if that is not
   possible, fix the component's semantics instead of adding CSS selectors or
   test IDs. Set up state through the public API, never the database.
-- CI (`.github/workflows/ci.yml`) runs lint, typecheck, and tests on every
-  push and pull request to `main`. When tests fail on a pull request, the
+- CI (`.github/workflows/ci.yml`) runs on every push and pull request to
+  `main`: backend lint, typecheck, and Jest with coverage; client lint and
+  build; the Playwright suite in all three browsers; and the dependency audit. When tests fail on a pull request, the
   `auto-fix` job runs `.github/scripts/auto-heal.ts`: a Gemini model
   (`GEMINI_API_KEY` secret, optional `AUTO_HEAL_MODELS` variable) proposes
   find/replace edits to `src/` only, never tests, and a pull request opens
