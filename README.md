@@ -13,7 +13,7 @@ See [`docs/prompt-trajectory-report.md`](docs/prompt-trajectory-report.md).
 | ------------------ | ---------------------------------------------------------------------------- |
 | Application        | https://campushub-zixial3.onrender.com                                       |
 | API health check   | https://campushub-api-zixial3.onrender.com/api/v1/health                     |
-| Screencast (5 min) | _link added after recording_                                                 |
+| Screencast (5 min) | https://www.youtube.com/watch?v=l9R600y9F7w                                  |
 | Release            | [`v1.0.0`](https://github.com/zixial3/campushub-backend/releases/tag/v1.0.0) |
 
 > Render's free tier sleeps after about 15 idle minutes. The first request
